@@ -3,7 +3,7 @@ name: Put the site live
 # https://platform-12.github.io whenever that branch has changed.
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: 3,8,13,18,23,28,33,38,43,48,53,58 * * * *
   workflow_dispatch:
   push:
     branches: [main]
