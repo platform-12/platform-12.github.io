@@ -1,0 +1,53 @@
+name: Put the site live
+# Copies the finished site from arkkkdev/platform12 (branch main) to
+# https://platform-12.github.io whenever that branch has changed.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: https://platform-12.github.io/
+    steps:
+      - name: Is there anything new?
+        id: new
+        run: |
+          want=$(git ls-remote https://github.com/arkkkdev/platform12 refs/heads/main | cut -f1)
+          test -n "$want"
+          have=$(curl -fsS "https://platform-12.github.io/version.txt?$RANDOM" || true)
+          echo "want=$want" >> "$GITHUB_OUTPUT"
+          if [ "$want" != "$have" ]; then echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: Keep the timer on (GitHub stops it after 60 quiet days)
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/live.yml/enable"
+      - uses: actions/checkout@v7
+        if: steps.new.outputs.go == 'yes'
+        with:
+          repository: arkkkdev/platform12
+          ref: ${{ steps.new.outputs.want }}
+          persist-credentials: false
+      - if: steps.new.outputs.go == 'yes'
+        run: echo -n "${{ steps.new.outputs.want }}" > version.txt
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.new.outputs.go == 'yes'
+        with:
+          path: .
+      - uses: actions/deploy-pages@v5
+        if: steps.new.outputs.go == 'yes'
